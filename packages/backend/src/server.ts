@@ -6,6 +6,16 @@ import { randomUUID } from 'crypto';
 import { initializeMCPServers } from './mcp/init';
 import { a2aRouter } from './a2a/broker';
 import mcpDebugRoutes from './routes/mcp-debug';
+import { sseManager } from './sse/manager';
+
+// --- Agents ---
+import { IntakeAgent } from './agents/intake';
+import { SchedulingAgent } from './agents/scheduling';
+import { ScannerAgent } from './agents/scanner';
+import { TriageAgent } from './agents/triage';
+import { WorklistAgent } from './agents/worklist';
+import { ExceptionAgent } from './agents/exception';
+import { orchestratorAgent } from './agents/orchestrator';
 
 dotenv.config();
 
@@ -27,7 +37,21 @@ app.get('/health', (_req, res) => {
     version: '0.1.0',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
+    connections: sseManager.getClientCount(),
   });
+});
+
+// ─── SSE Endpoints ──────────────────────────────────────────────────────────
+
+app.get('/api/workflows/:id/stream', (req, res) => {
+  const clientId = randomUUID();
+  const workflowId = req.params.id;
+  sseManager.addClient(clientId, workflowId, res);
+});
+
+app.get('/api/stream/global', (req, res) => {
+  const clientId = randomUUID();
+  sseManager.addClient(clientId, 'global', res);
 });
 
 // --- Routes ---
@@ -38,11 +62,24 @@ app.use('/api/mcp', mcpDebugRoutes);
 async function start() {
   await initializeMCPServers();
 
+  // Boot up A2A Agent Services
+  console.log('--- Starting A2A Agent Services ---');
+  new IntakeAgent().start();
+  new SchedulingAgent().start();
+  new ScannerAgent().start();
+  new TriageAgent().start();
+  new WorklistAgent().start();
+  new ExceptionAgent().start();
+  orchestratorAgent.start();
+  console.log('--- A2A Agents Online ---\n');
+
   app.listen(PORT, () => {
-    console.log(`🏥 Radiology Pipeline Orchestrator API`);
+    console.log(`🏥 Radiology Pipeline Orchestrator`);
     console.log(`   Server:        http://localhost:${PORT}`);
     console.log(`   Health:        http://localhost:${PORT}/health`);
     console.log(`   MCP Debug:     http://localhost:${PORT}/api/mcp/tools`);
+    console.log(`   Agents:        http://localhost:${PORT}/api/a2a/agents`);
+    console.log(`   Global SSE:    http://localhost:${PORT}/api/stream/global\n`);
   });
 }
 
