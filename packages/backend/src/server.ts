@@ -3,6 +3,10 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { randomUUID } from 'crypto';
 
+import { initializeMCPServers } from './mcp/init';
+import { a2aRouter } from './a2a/broker';
+import mcpDebugRoutes from './routes/mcp-debug';
+
 dotenv.config();
 
 const app = express();
@@ -26,12 +30,19 @@ app.get('/health', (_req, res) => {
   });
 });
 
+// --- Routes ---
+app.use(a2aRouter);
+app.use('/api/mcp', mcpDebugRoutes);
+
 // --- Start Server ---
 async function start() {
+  await initializeMCPServers();
+
   app.listen(PORT, () => {
     console.log(`🏥 Radiology Pipeline Orchestrator API`);
     console.log(`   Server:        http://localhost:${PORT}`);
     console.log(`   Health:        http://localhost:${PORT}/health`);
+    console.log(`   MCP Debug:     http://localhost:${PORT}/api/mcp/tools`);
   });
 }
 
