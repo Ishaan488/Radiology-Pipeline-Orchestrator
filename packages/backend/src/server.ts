@@ -13,6 +13,8 @@ import { sseManager } from './sse/manager';
 import { eventRouter } from './workflows/events';
 import { auditRouter } from './audit/logger';
 import { approvalRouter } from './approval/manager';
+import { demoRouter } from './routes/demo';
+import { startHeartbeatSimulator } from './events/simulator';
 
 // --- Agents ---
 import { IntakeAgent } from './agents/intake';
@@ -55,6 +57,8 @@ app.get('/api', (_req, res) => {
     endpoints: {
       health: 'GET /health',
       events: 'POST /api/events',
+      demo: 'POST /api/demo/trigger',
+      demoScenarios: 'GET /api/demo/scenarios',
       workflows: 'GET /api/workflows',
       orders: 'GET /api/orders',
       scanners: 'GET /api/scanners',
@@ -93,6 +97,7 @@ app.use(eventRouter);
 app.use(a2aRouter);
 app.use(auditRouter);
 app.use(approvalRouter);
+app.use(demoRouter);
 
 // --- Start Server ---
 async function start() {
@@ -109,12 +114,16 @@ async function start() {
   orchestratorAgent.start();
   console.log('--- A2A Agents Online ---\n');
 
+  // Start scanner heartbeat simulator
+  startHeartbeatSimulator();
+
   app.listen(PORT, () => {
     console.log(`🏥 Radiology Pipeline Orchestrator`);
     console.log(`   Server:        http://localhost:${PORT}`);
     console.log(`   Health:        http://localhost:${PORT}/health`);
     console.log(`   API Index:     http://localhost:${PORT}/api`);
     console.log(`   Events:        POST http://localhost:${PORT}/api/events`);
+    console.log(`   Demo:          POST http://localhost:${PORT}/api/demo/trigger`);
     console.log(`   MCP Debug:     http://localhost:${PORT}/api/mcp/tools`);
     console.log(`   Agents:        http://localhost:${PORT}/api/a2a/agents`);
     console.log(`   Global SSE:    http://localhost:${PORT}/api/stream/global\n`);
