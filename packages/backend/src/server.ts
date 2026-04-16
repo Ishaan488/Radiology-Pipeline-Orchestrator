@@ -6,7 +6,13 @@ import { randomUUID } from 'crypto';
 import { initializeMCPServers } from './mcp/init';
 import { a2aRouter } from './a2a/broker';
 import mcpDebugRoutes from './routes/mcp-debug';
+import { workflowRoutes, orderRoutes, scannerRoutes, radiologistRoutes } from './routes/index';
 import { sseManager } from './sse/manager';
+
+// --- Workflow & A2A Imports ---
+import { eventRouter } from './workflows/events';
+import { auditRouter } from './audit/logger';
+import { approvalRouter } from './approval/manager';
 
 // --- Agents ---
 import { IntakeAgent } from './agents/intake';
@@ -41,6 +47,27 @@ app.get('/health', (_req, res) => {
   });
 });
 
+// --- API Root ---
+app.get('/api', (_req, res) => {
+  res.json({
+    message: 'Radiology Pipeline Orchestrator API',
+    version: '0.1.0',
+    endpoints: {
+      health: 'GET /health',
+      events: 'POST /api/events',
+      workflows: 'GET /api/workflows',
+      orders: 'GET /api/orders',
+      scanners: 'GET /api/scanners',
+      radiologists: 'GET /api/radiologists',
+      agents: 'GET /api/a2a/agents',
+      audit: 'GET /api/audit',
+      approvals: 'GET /api/approvals',
+      mcpTools: 'GET /api/mcp/tools',
+      globalStream: 'GET /api/stream/global',
+    },
+  });
+});
+
 // ─── SSE Endpoints ──────────────────────────────────────────────────────────
 
 app.get('/api/workflows/:id/stream', (req, res) => {
@@ -54,9 +81,18 @@ app.get('/api/stream/global', (req, res) => {
   sseManager.addClient(clientId, 'global', res);
 });
 
-// --- Routes ---
-app.use(a2aRouter);
+// --- REST API Routes ---
+app.use('/api/workflows', workflowRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/scanners', scannerRoutes);
+app.use('/api/radiologists', radiologistRoutes);
 app.use('/api/mcp', mcpDebugRoutes);
+
+// --- Workflow & A2A Routes ---
+app.use(eventRouter);
+app.use(a2aRouter);
+app.use(auditRouter);
+app.use(approvalRouter);
 
 // --- Start Server ---
 async function start() {
@@ -77,6 +113,8 @@ async function start() {
     console.log(`🏥 Radiology Pipeline Orchestrator`);
     console.log(`   Server:        http://localhost:${PORT}`);
     console.log(`   Health:        http://localhost:${PORT}/health`);
+    console.log(`   API Index:     http://localhost:${PORT}/api`);
+    console.log(`   Events:        POST http://localhost:${PORT}/api/events`);
     console.log(`   MCP Debug:     http://localhost:${PORT}/api/mcp/tools`);
     console.log(`   Agents:        http://localhost:${PORT}/api/a2a/agents`);
     console.log(`   Global SSE:    http://localhost:${PORT}/api/stream/global\n`);
